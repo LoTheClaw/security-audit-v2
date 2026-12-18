@@ -1,0 +1,31 @@
+test_bad_args (__main__.AuditTests.test_bad_args) ... ok
+test_clam_bad_path (__main__.AuditTests.test_clam_bad_path) ... ok
+test_clam_states (__main__.AuditTests.test_clam_states) ... ok
+test_decline_mutations (__main__.AuditTests.test_decline_mutations) ... ok
+test_empty_exit_zip (__main__.AuditTests.test_empty_exit_zip) ... ok
+test_eof (__main__.AuditTests.test_eof) ... ok
+test_full_no_mutations (__main__.AuditTests.test_full_no_mutations) ... ok
+test_help (__main__.AuditTests.test_help) ... ok
+test_install_confirmation_mocked (__main__.AuditTests.test_install_confirmation_mocked) ... ok
+test_invalid_menu_then_export (__main__.AuditTests.test_invalid_menu_then_export) ... ok
+test_missing (__main__.AuditTests.test_missing) ... ok
+test_nonzero (__main__.AuditTests.test_nonzero) ... ok
+test_output_is_file (__main__.AuditTests.test_output_is_file) ... ok
+test_quick (__main__.AuditTests.test_quick) ... ok
+test_refresh_metadata_opt_in (__main__.AuditTests.test_refresh_metadata_opt_in) ... ok
+test_refresh_running_daemon_no_change (__main__.AuditTests.test_refresh_running_daemon_no_change) ... ok
+test_repeat_no_overwrite (__main__.AuditTests.test_repeat_no_overwrite) ... ok
+test_router_failure (__main__.AuditTests.test_router_failure) ... ok
+test_router_payload_parity_and_syntax (__main__.AuditTests.test_router_payload_parity_and_syntax) ... ok
+test_router_reject (__main__.AuditTests.test_router_reject) ... ok
+test_router_section_failure (__main__.AuditTests.test_router_section_failure) ... ok
+test_router_success (__main__.AuditTests.test_router_success) ... ok
+test_router_truncated (__main__.AuditTests.test_router_truncated) ... ok
+test_syntax (__main__.AuditTests.test_syntax) ... ok
+test_timeout (__main__.AuditTests.test_timeout) ... ok
+test_zip_integrity_permissions (__main__.AuditTests.test_zip_integrity_permissions) ... ok
+
+----------------------------------------------------------------------
+Ran 26 tests in 2.281s
+
+OK
