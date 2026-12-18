@@ -14,6 +14,7 @@ try {
     . $path -Library -OutputDir $tmp
     Test-Case 'PowerShell parse' { Assert ($errors.Count -eq 0) }
     Test-Case 'Router validation' { foreach ($x in 'router','root@192.168.1.1','root@router.local') { Assert (Valid-Router $x) $x }; foreach ($x in '-oBad','root@host;id','host:22',"host`n",'root@','host name','') { Assert (!(Valid-Router $x)) $x } }
+    Test-Case 'Router toolkit key validation' { Assert (Valid-RouterKey 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGx+/9Q= security-audit-toolkit'); foreach ($x in "ssh-ed25519 AAAA' ; rm -f x security-audit-toolkit",'ssh-ed25519 AAAAC3Nz bailey@FRAME','ssh-rsa AAAAB3Nz security-audit-toolkit',"ssh-ed25519 AAAAC3Nz security-audit-toolkit`nx",'') { Assert (!(Valid-RouterKey $x)) $x } }
     Test-Case 'ADB single authorized device' { $d=@(Parse-Devices "List of devices attached`r`nABC123 device product:pixel`r`n"); Assert ($d.Count -eq 1 -and $d[0] -eq 'ABC123') }
     Test-Case 'ADB excludes unauthorized/offline/emulator/TCP/mDNS' { $d=@(Parse-Devices "ABC unauthorized`nDEF offline`nemulator-5554 device`n192.168.1.1:5555 device`nadb-ABC._adb-tls-connect._tcp device"); Assert ($d.Count -eq 0) }
     Test-Case 'ADB multiple devices' { Assert (@(Parse-Devices "ABC device`nDEF device").Count -eq 2) }

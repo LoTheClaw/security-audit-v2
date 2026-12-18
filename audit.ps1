@@ -191,8 +191,47 @@ function Router-Audit([string]$Target) {
     if (!$ssh) { Save-Result 'router' 'missing' '-' @('Install Windows OpenSSH Client separately.'); return $false }
     Write-Host 'Requires previously trusted SSH host key and key/agent authentication. No host-key bypass.'
     $payload=((Router-Payload) -replace '\r\n',"`n")+"`n"
-    Collect-Native 'router' $ssh.Source @('-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ConnectTimeout=10',$Target,'sh -s') 180 $payload -RouterCheck
+    $key=Router-KeyPath; $identity=if (Test-Path -LiteralPath $key) { @('-i',$key) } else { @() }
+    Collect-Native 'router' $ssh.Source (@('-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ConnectTimeout=10')+$identity+@($Target,'sh -s')) 180 $payload -RouterCheck
     return $true
+}
+function Router-KeyPath { return (Join-Path $HOME '.ssh\security-audit-router') }
+# The public key is embedded in single quotes in the remote command, so only this exact shape is accepted.
+function Valid-RouterKey([string]$Line) { return ($Line -cmatch '\Assh-ed25519 [A-Za-z0-9+/]+={0,2} security-audit-toolkit\z') }
+# Console is inherited so ssh can prompt for the router password; the password never passes through this script.
+function Invoke-Interactive([string]$Exe,[string[]]$Arguments) {
+    return (Start-Process -FilePath $Exe -ArgumentList (@($Arguments | ForEach-Object { Quote-Native $_ }) -join ' ') -NoNewWindow -Wait -PassThru).ExitCode
+}
+function Router-Access([string]$Target,[ValidateSet('Enable','Disable')][string]$Action) {
+    $name='router-access-'+$Action.ToLowerInvariant()
+    if (!(Valid-Router $Target)) { Write-Warning 'Invalid router target. Use hostname, IPv4, or user@hostname.'; return }
+    if ($Target -notmatch '@') { $Target='root@'+$Target }
+    $ssh=Get-Command ssh.exe -CommandType Application -ErrorAction SilentlyContinue
+    if (!$ssh) { Save-Result $name 'missing' '-' @('Install Windows OpenSSH Client separately.'); return }
+    $key=Router-KeyPath; $f='/etc/dropbear/authorized_keys'
+    try {
+        if ($Action -eq 'Enable' -and !(Test-Path -LiteralPath $key)) {
+            $gen=Get-Command ssh-keygen.exe -CommandType Application -ErrorAction SilentlyContinue
+            if (!$gen) { Save-Result $name 'missing' '-' @('ssh-keygen.exe unavailable.'); return }
+            New-Item -ItemType Directory -Force -Path (Split-Path $key) | Out-Null
+            $rc=Invoke-Interactive $gen.Source @('-q','-t','ed25519','-N','','-C','security-audit-toolkit','-f',$key)
+            if ($rc -ne 0) { Save-Result $name 'error' ([string]$rc) @('Key generation failed.'); return }
+        }
+        if (!(Test-Path -LiteralPath "$key.pub")) { Save-Result $name 'missing' '-' @("No toolkit key at $key.pub; nothing to remove. Use the router web interface to review authorized keys."); return }
+        $pub=(Get-Content -LiteralPath "$key.pub" -Raw).Trim()
+        if (!(Valid-RouterKey $pub)) { Save-Result $name 'error' '-' @("Unexpected key format in $key.pub; not sent to router."); return }
+        if ($Action -eq 'Enable') {
+            Write-Host 'Adds only the toolkit key to the router. Enter the router password if asked. Use menu 13 to remove it when finished.'
+            $remote="umask 077; touch {0}; grep -qxF '{1}' {0} || echo '{1}' >> {0}; chmod 600 {0}; grep -qxF '{1}' {0}" -f $f,$pub
+        } else {
+            Write-Host 'Removes only the toolkit key from the router. Enter the router password if asked.'
+            $remote="[ ! -f {0} ] || {{ grep -vxF '{1}' {0} > {0}.new; mv {0}.new {0}; chmod 600 {0}; }}; ! grep -qxF '{1}' {0} 2>/dev/null" -f $f,$pub
+        }
+        $rc=Invoke-Interactive $ssh.Source @('-o','StrictHostKeyChecking=yes','-o','ConnectTimeout=10','-i',$key,$Target,$remote)
+        if ($rc -ne 0) { Save-Result $name 'error' ([string]$rc) @("Target: $Target","Key: $pub",'Router unchanged or not verified. Host key must already be trusted.'); return }
+        if ($Action -eq 'Disable') { Remove-Item -LiteralPath $key,"$key.pub" -Force }
+        Save-Result $name 'ok' '0' @("Target: $Target","Key: $pub",$(if ($Action -eq 'Enable') { 'Toolkit key present on router.' } else { 'Toolkit key removed from router and deleted from this PC.' }))
+    } catch { Save-Result $name 'error' '-' @([string]$_) }
 }
 function Export-Report {
     if (!$script:Report) { return }
@@ -248,10 +287,12 @@ SECURITY AUDIT 2.0 - Windows / Android / OpenWrt
  9) OpenWrt router over SSH
 10) Export report ZIP
 11) Optional online Windows Update search (no installation)
+12) Enable router SSH key access for menu 9 (asks router password)
+13) Disable router SSH key access
  0) Exit and export ZIP
 '@
             $choice=Read-Host 'Choice'; if ($choice -eq '0' -or $null -eq $choice) { break }
-            switch ($choice) { '1' { Windows-Host } '2' { Windows-Services } '3' { Windows-Permissions } '4' { Windows-Network } '5' { Windows-Updates } '6' { Windows-Events } '7' { Windows-All } '8' { Android-Menu } '9' { $null=Router-Audit (Read-Host 'Router hostname or root@IP') } '10' { Export-Report } '11' { Windows-OnlineUpdates } default { Write-Host 'Invalid choice.' } }
+            switch ($choice) { '1' { Windows-Host } '2' { Windows-Services } '3' { Windows-Permissions } '4' { Windows-Network } '5' { Windows-Updates } '6' { Windows-Events } '7' { Windows-All } '8' { Android-Menu } '9' { $null=Router-Audit (Read-Host 'Router hostname or root@IP') } '10' { Export-Report } '11' { Windows-OnlineUpdates } '12' { Router-Access (Read-Host 'Router hostname or root@IP') 'Enable' } '13' { Router-Access (Read-Host 'Router hostname or root@IP') 'Disable' } default { Write-Host 'Invalid choice.' } }
         } }
     }
 } finally { Export-Report; Write-Host "Reports: $script:Report"; Write-Host 'After Android audit, disconnect and disable/revoke USB debugging.' }
